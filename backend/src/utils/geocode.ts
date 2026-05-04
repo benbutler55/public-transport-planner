@@ -18,7 +18,12 @@ export interface GeocodedLocation {
   localAuthority: string
 }
 
+const cache = new Map<string, GeocodedLocation>()
+
 export async function geocodeUK(location: string): Promise<GeocodedLocation> {
+  const key = location.toLowerCase().trim()
+  if (cache.has(key)) return cache.get(key)!
+
   const url = new URL('https://nominatim.openstreetmap.org/search')
   url.searchParams.set('q', `${location}, UK`)
   url.searchParams.set('format', 'json')
@@ -26,9 +31,16 @@ export async function geocodeUK(location: string): Promise<GeocodedLocation> {
   url.searchParams.set('countrycodes', 'gb')
   url.searchParams.set('addressdetails', '1')
 
-  const res = await fetch(url.toString(), {
-    headers: { 'User-Agent': 'public-transport-planner/1.0' },
+  let res = await fetch(url.toString(), {
+    headers: { 'User-Agent': 'public-transport-planner/1.0 (benbut55@gmail.com)' },
   })
+
+  if (res.status === 429) {
+    await new Promise(r => setTimeout(r, 1500))
+    res = await fetch(url.toString(), {
+      headers: { 'User-Agent': 'public-transport-planner/1.0 (benbut55@gmail.com)' },
+    })
+  }
 
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`)
 
@@ -40,10 +52,12 @@ export async function geocodeUK(location: string): Promise<GeocodedLocation> {
   const localAuthority =
     addr.county ?? addr.state_district ?? addr.state ?? addr.city ?? addr.town ?? location
 
-  return {
+  const result: GeocodedLocation = {
     lat: parseFloat(r.lat),
     lon: parseFloat(r.lon),
     displayName: r.display_name.split(',').slice(0, 3).join(', '),
     localAuthority,
   }
+  cache.set(key, result)
+  return result
 }
