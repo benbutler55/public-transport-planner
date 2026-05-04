@@ -7,6 +7,7 @@ import { buildRoadGraph } from '../pipeline/graph.js'
 import { findCorridors } from '../pipeline/corridors.js'
 import { findCoverageGaps } from '../pipeline/gaps.js'
 import { proposeRoutes } from '../pipeline/claude.js'
+import { snapAllRoutes } from '../pipeline/routing.js'
 import type { AnalysisRequest, AnalysisResponse, ExistingInfrastructure } from '../types/analysis.js'
 import { haversineMetres } from '../utils/haversine.js'
 
@@ -75,12 +76,15 @@ export async function analyseLocation(req: Request, res: Response): Promise<void
       transportTypes: ['bus', 'tram', 'cycle', 'rail'],
     })
 
+    // 7. Snap routes to real road geometry via OSRM
+    const proposedRoutes = await snapAllRoutes(claudeResult.proposedRoutes)
+
     const response: AnalysisResponse = {
       location: geo,
       existingInfrastructure,
       topCorridors: corridors,
       coverageGaps: gaps,
-      proposedRoutes: claudeResult.proposedRoutes,
+      proposedRoutes,
       analysisSummary: claudeResult.summary,
       coverageImprovementSummary: claudeResult.coverageImprovementSummary,
       analysedAt: new Date().toISOString(),
