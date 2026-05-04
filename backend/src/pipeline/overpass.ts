@@ -38,12 +38,19 @@ out skel qt;
 
   const res = await fetch(OVERPASS_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': 'public-transport-planner/1.0',
+      'Accept': 'application/json',
+    },
     body: `data=${encodeURIComponent(query)}`,
     signal: AbortSignal.timeout(timeoutS * 1000 + 5000),
   })
 
-  if (!res.ok) throw new Error(`Overpass error: ${res.status}`)
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new Error(`Overpass error ${res.status}: ${body.slice(0, 300)}`)
+  }
 
   const data = (await res.json()) as OverpassResponse
   return parseOverpassResponse(data)
